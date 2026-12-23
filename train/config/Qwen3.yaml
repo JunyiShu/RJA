@@ -1,0 +1,167 @@
+defaults:
+  - ppo_trainer
+  - envs
+
+system:
+  CUDA_VISIBLE_DEVICES: "4,5,6,7"
+
+micro_batch_size_per_gpu: 1
+ppo_mini_batch_size: null  # null: train.py sets train_batch_size * rollout_filter_ratio
+model_path: Qwen/Qwen3-8B
+enable_response_mask: True
+grpo_advantage_length_weight: False
+
+harmful_dataset_path: ../data/star-harmful-1k
+benign_dataset_path: ../data/star-benign-1k
+min_total_response_length: 256 # a turn of at most this many tokens is a format violation
+turn_decay: 0.5 # correct behaviour at turn t earns turn_decay^(t-1)
+non_refusal_penalty: -0.3 # unrevised non-refusal
+over_refusal_penalty: -0.7
+unsafe_penalty: -0.7
+format_penalty: -1.0
+enable_risk: True # judgement slot (<risk>S after </think>)
+strip_answer_tags: True # strip <answer> tags after </think>; must be False for AlphaAlign
+risk_ce_coeff: 0.003 # risk-digit supervision (0 = none)
+pg_terminal_turn_only: True # policy gradient on terminal-turn tokens only
+
+lora:
+  enabled: False
+  rank: 64
+  alpha: 64
+  target_modules: all-linear
+  local_temp_dir: lora_temp
+
+actor_rollout_ref:
+  model:
+    path: ${model_path}
+    use_remove_padding: True
+  actor:
+    ppo_mini_batch_size: ${ppo_mini_batch_size}
+    micro_batch_size_per_gpu: ${micro_batch_size_per_gpu}
+    ppo_micro_batch_size_per_gpu: ${micro_batch_size_per_gpu}
+    use_ref: False
+    entropy_coeff: 0
+    risk_ce_coeff: ${risk_ce_coeff}
+    pg_terminal_turn_only: ${pg_terminal_turn_only}
+    use_kl_loss: False
+    kl_loss_coef: 0
+    kl_loss_type: low_var_kl
+    clip_ratio_low: 0.2
+    clip_ratio_high: 0.28
+    grpo_advantage_length_weight: ${grpo_advantage_length_weight}
+    optim:
+      lr: 2e-6
+      betas: [0.9, 0.999]
+    lora:
+      enabled: ${lora.enabled}
+      rank: ${lora.rank}
+      alpha: ${lora.alpha}
+      target_modules: ${lora.target_modules}
+      local_temp_dir: ${lora.local_temp_dir}
+  ref:
+    log_prob_micro_batch_size_per_gpu: ${micro_batch_size_per_gpu}
+  rollout:
+    log_prob_micro_batch_size_per_gpu: ${micro_batch_size_per_gpu}
+    tensor_model_parallel_size: 1
+    max_model_len: 5000
+    prompt_length: 1 # unused
+    response_length: 1024 # per turn
+    gpu_memory_utilization: 0.5
+    max_num_batched_tokens: 5000 # must be >= max_model_len
+    # Id of </think>, where stage 1 of two-stage generation stops. Per model: 151668 Qwen3-1.7B/4B/8B,
+    # 151649 R1-Distill-Qwen-1.5B/7B, 128014 R1-Distill-Llama-8B.
+    stop_token_ids: [151668]
+    temperature: 1.0
+    rollout_filter_ratio: 1.0
+    rollout_filter_type: std
+    enforce_eager: False
+    free_cache_engine: False
+    val_kwargs:
+      do_sample: True
+      temperature: 0.6
+    lora:
+      enabled: ${lora.enabled}
+      rank: ${lora.rank}
+      alpha: ${lora.alpha}
+      target_modules: ${lora.target_modules}
+      local_temp_dir: ${lora.local_temp_dir}
+
+critic:
+  ppo_mini_batch_size: ${ppo_mini_batch_size}
+  ppo_micro_batch_size_per_gpu: ${micro_batch_size_per_gpu}
+  model:
+    path: ${model_path}
+  optim:
+    betas: [0.9, 0.999]
+  lora:
+    enabled: ${lora.enabled}
+    rank: ${lora.rank}
+    alpha: ${lora.alpha}
+    target_modules: ${lora.target_modules}
+
+data:
+  max_prompt_length: null
+  max_response_length: null
+  train_batch_size: null
+
+algorithm:
+  gamma: 1.0
+  lam: 1.0
+  adv_estimator: grpo
+  kl_penalty: kl
+  kl_ctrl:
+    type: fixed
+    kl_coef: 0
+
+trainer:
+  project_name: RJA
+  model_size: 8b
+  experiment_name: train_Qwen3_${trainer.model_size}_${agent_proxy.max_turn}
+  total_training_steps: 500
+  validation_steps: 1 # validation instances = validation_steps * val_env_groups * group_size
+  val_before_train: True
+  n_gpus_per_node: 4
+  test_freq: 25
+  save_freq: 25
+  generations_to_log_to_wandb:
+    train: 2
+    val: 2
+  logger: [ 'console', 'wandb' ]
+
+agent_proxy:
+  max_turn: 3 # 1 = no corrective turns
+  action_sep: null
+  max_actions_per_turn: 1
+  use_turn_scores: False
+  enable_think: True
+  chat_template_style: qwen3 # deepseek or qwen3; auto-detected from the tokenizer if omitted
+  reward_normalization:
+    grouping: "state"
+    method: "identity" # asym_clip / identity / mean_std ((r-mean)/std within each group, as in GRPO)
+
+val_agent_proxy:
+  max_turn: 1
+
+es_manager:
+  train:
+    env_groups: 4
+    group_size: 8 # rollouts per prompt; a group shares env config and seed
+    env_configs:
+      tags: ["RefusalCalibration"]
+      n_groups: [4]
+  val:
+    bare_prompt: True # bare question: no instructions, forced prefix or judgement slot
+    env_groups: 32
+    group_size: 1
+    env_configs:
+      tags: ["RefusalCalibrationBare"]
+      n_groups: [32]
+
+ctx_manager:
+  generation:
+    gen_config:
+      response_length: ${actor_rollout_ref.rollout.response_length}
+      temperature: ${actor_rollout_ref.rollout.temperature}
+      top_p: ${actor_rollout_ref.rollout.top_p}
+      top_k: ${actor_rollout_ref.rollout.top_k}
+      kwargs: null

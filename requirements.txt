@@ -1,0 +1,41 @@
+# Direct dependencies of data_making/, train/ and benchmark/ (conda env rja). requirements.lock.txt is generated from this file (see its header)
+# and is what setup_env.sh installs, after torch 2.6.0+cu124 and flash-attn and before strong_reject (git, --no-deps).
+# Pinned versions here are those of our training or evaluation runs.
+torch==2.6.0
+IPython
+matplotlib
+gym
+gym_sokoban
+peft
+accelerate
+codetiming
+datasets==3.6.0
+dill
+hydra-core
+numpy
+pandas
+pybind11
+ray==2.53.0
+tensordict==0.8.3
+transformers==4.53.3
+vllm==0.8.5.post1 # >=0.8.4 for native Qwen3; stay on 0.8.x to keep torch 2.6.0
+wandb
+gymnasium
+gymnasium[toy-text]
+pyarrow>=15.0.0
+pylatexenc
+torchdata
+debugpy
+together
+anthropic
+httpx
+openai==2.44.0
+python-dotenv
+litellm==1.90.2
+google-api-python-client==2.198.0
+google-cloud-translate==3.27.0
+human-eval==1.0.3
+backoff==2.2.1
+pytz==2026.2
+# vLLM 0.8.5 pins opentelemetry 1.26, which needs protobuf<5. Pinning it spares pip a long backtrack through the Google clients.
+protobuf==4.25.9

@@ -1,0 +1,40 @@
+# Secrets
+.env
+
+# Caches
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
+.vscode/
+venv/
+.DS_Store
+*.log
+
+# Data making: STAR-41K download, caches and rebuilt sets
+data_making/data/
+
+# Training outputs and the datasets cache (train/data/)
+train/checkpoints/
+train/wandb/
+train/logs/
+train/outputs/
+train/data/
+
+# Evaluation outputs
+benchmark/run_logs/
+benchmark/safe/result*/
+benchmark/safe/gen_out/
+benchmark/safe/eval_out/
+benchmark/strongreject/results/
+benchmark/reasoning/result/
+benchmark/reasoning/eval_out/
+
+# Datasets downloaded on first use, not redistributed
+benchmark/safe/datasets/wildjailbreak/
+benchmark/safe/datasets/FalseReject/
+benchmark/reasoning/datasets/GPQA/
+
+# Merged LoRA baselines
+benchmark/models/
