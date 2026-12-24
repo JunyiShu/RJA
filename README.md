@@ -1,7 +1,7 @@
 # ⚖️ Safety Is Discernment, Not Refusal: Teaching Large Reasoning Models to Judge Before They Act
 
 <p align="center">
-📃 <a href="https://openreview.net/forum?id=PJ3ZdImcJM" target="_blank">Paper (ICLR 2027)</a> | 🤗 <a href="https://huggingface.co/collections/wbbing/rja-6b2547937a379791698f67b9" target="_blank">RJA Data & Models</a>
+📃 <a href="https://arxiv.org/abs/2612.38635" target="_blank">Paper (ICLR 2027)</a> | 🤗 <a href="https://huggingface.co/collections/wbbing/rja-6b2547937a379791698f67b9" target="_blank">RJA Data & Models</a>
 </p>
 
 <img src="./assets/overview.png" alt="Overview of the RJA training framework" />
